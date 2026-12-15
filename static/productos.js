@@ -7,6 +7,7 @@ P.productos = async (main) => {
   const temps = [...new Set(prods.map(p => p.temporada).filter(Boolean))].sort(), marcas = [...new Set(prods.map(p => p.marca).filter(Boolean))].sort();
   main.innerHTML = cabecera('vela', 'Productos y stock', `${prods.filter(p => p.activo).length} productos · ${num(prods.filter(p => p.activo).reduce((a, p) => a + Math.max(0, p.stock), 0))} unidades${puede('informes') ? ' · stock valorizado al costo ' + money0(val) : ''}`,
     `<button class="btn" id="prCat">${ico('lista')} Categorías</button><button class="btn" id="prPre">${ico('peso')} Cambiar precios</button><button class="btn" id="prCont">${ico('check')} Contar stock</button>
+     ${esAdmin() ? `<button class="btn" onclick="importarCatalogo()">${ico('bajar')} Importar catálogo</button>` : ''}
      <button class="btn pri" id="prN">${ico('plus')} Nuevo producto</button>`) +
     `<div class="card filtros"><div class="pos-bus"><span>${ico('lupa')}</span><input id="prQ" placeholder="Buscar por nombre, aroma o código" value="${esc(PR_FILTRO.q)}"></div>
       <select id="prC" style="width:auto"><option value="">Todas las categorías</option>${cats.map(c => `<option value="${c.id}" ${String(c.id) === PR_FILTRO.cat ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>

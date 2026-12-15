@@ -98,6 +98,7 @@ P.config = async (main) => {
     <div class="card"><h3>${ico('foto')} Catálogo online (para tus clientas)</h3>
       <div class="g">${si('catalogo_online', 'Publicar el catálogo online', 'Muestra los productos que tienen stock y están marcadas "Mostrar en el catálogo". No muestra costos, cantidades ni datos de clientas.')}
         ${si('catalogo_online_precios', 'Mostrar los precios en el catálogo online')}
+        ${si('catalogo_sin_stock', 'Mostrar también lo que no tiene stock (se hace por encargo)')}
         <div style="grid-column:1/-1"><label>Texto para tus clientas (arriba del catálogo)</label><input name="catalogo_online_texto" value="${esc(c.catalogo_online_texto)}"></div></div>
       <div class="ayuda" style="margin-top:8px">El link para compartir está en <a data-ir="catalogo" style="cursor:pointer">Catálogo con fotos</a>. Las clientas te escriben al <b>WhatsApp del negocio</b> (arriba).</div></div>
     <div class="card"><h3>${ico('llave')} Licencia</h3>

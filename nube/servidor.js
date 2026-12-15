@@ -68,7 +68,7 @@
     fiado_limite: '0', stock_negativo: '1',
     categorias_gasto: 'Insumos,Envíos,Publicidad,Packaging,Servicios,Alquiler,Impuestos,Otros',
     licencia: '', minutos_inactividad: '0',
-    catalogo_online: '1', catalogo_online_precios: '1', catalogo_online_texto: 'Escribinos por WhatsApp y te lo reservamos 🕯️',
+    catalogo_online: '1', catalogo_online_precios: '1', catalogo_sin_stock: '1', catalogo_online_texto: 'Escribinos por WhatsApp y te lo reservamos 🕯️',
   };
   const PERMISOS = [
     ['caja', 'Ventas', 'Vender en el local y manejar su caja'], ['pedidos', 'Ventas', 'Pedidos de Instagram / WhatsApp y apartados'],
@@ -441,7 +441,7 @@
   R('POST', '/api/logout', 'logout', () => { N().hacer(() => registrarActividad(G.usuario, 'Salió del sistema')).catch(() => {}); return { ok: true }; }, { sinTx: true });
   const CFG_PUBLICA = ['nombre_consultorio', 'razon_social', 'cuit', 'domicilio', 'telefono', 'whatsapp', 'instagram', 'ticket_leyenda', 'catalogo_titulo',
     'catalogo_pie', 'sena_porcentaje', 'dias_apartado', 'stock_negativo', 'categorias_gasto', 'talles_letras', 'talles_numeros', 'talles_ninos', 'fiado_limite',
-    'catalogo_online', 'catalogo_online_precios', 'catalogo_online_texto'];
+    'catalogo_online', 'catalogo_online_precios', 'catalogo_online_texto', 'catalogo_sin_stock'];
   R('GET', '/api/me', 'me', ({ cfg, lic }) => {
     const perm = G.rol === 'ADMIN' ? PERMISOS.map(p => p[0]) : [...G.permisos].sort();
     return { usuario: G.usuario, nombre: G.nombre, rol: G.rol, permisos: perm, minutos_inactividad: int(cfg.minutos_inactividad || 0),
@@ -963,13 +963,14 @@
     const cats = {}, out = [];
     const fotosDe = pid => q('SELECT archivo, variante_id FROM fotos WHERE producto_id = ? ORDER BY orden, id LIMIT 6', [pid]);
     for (const p of prods) {
-      const vs = p.variantes.filter(v => v.activo && v.stock > 0); if (!vs.length) continue;
+      const vs = p.variantes.filter(v => v.activo && (v.stock > 0 || cfg.catalogo_sin_stock === '1')); if (!vs.length) continue;   // sin stock = se hace por encargo
       if (p.categoria_id) cats[p.categoria_id] = p.categoria || 'Otros';
-      const pr = vs.map(v => v.precio_final);
+      const pr = vs.map(v => v.precio_final).filter(x => x > 0);   // precio 0 = "a consultar"
+      const pv = v => precios && v.precio_final > 0 ? v.precio_final : null;
       out.push({ id: p.id, n: p.nombre, c: p.categoria_id || 0, d: String(p.descripcion || '').slice(0, 400), m: p.marca || '',
-        p: precios ? Math.min(...pr) : null, p2: precios ? Math.max(...pr) : null,
+        p: precios && pr.length ? Math.min(...pr) : null, p2: precios && pr.length ? Math.max(...pr) : null,
         f: fotosDe(p.id).map(f => f.archivo),
-        v: vs.map(v => ({ t: v.talle || '', c: v.color || '', n: v.nombre || '', p: precios ? v.precio_final : null, u: v.stock <= 1 ? 1 : 0 })) });
+        v: vs.map(v => ({ t: v.talle || '', c: v.color || '', n: v.nombre || '', p: pv(v), u: v.stock === 1 ? 1 : 0, e: v.stock <= 0 ? 1 : 0 })) });
     }
     const orden = q('SELECT id, nombre FROM categorias WHERE activo = 1 ORDER BY orden, nombre').filter(c => cats[c.id]).map(c => ({ id: c.id, n: c.nombre }));
     if (out.some(p => !p.c)) orden.push({ id: 0, n: 'Otros' });

@@ -187,8 +187,8 @@
     const pid = new URLSearchParams(location.hash.slice(1)).get('p'); if (pid) { const p = D.productos.find(x => String(x.id) === pid); if (p) detalle(p); }
   }
   function tarjeta(p) {
-    const tl = tallesDe(p), ult = p.v.length && p.v.every(v => v.u);
-    return `<button class="p" data-p="${p.id}"><div class="img">${p.f.length ? `<img data-f="${esc(p.f[0])}" alt="${esc(p.n)}">` : '<div class="sin">Sin foto</div>'}${ult ? '<span class="tag">Últimas</span>' : ''}</div>
+    const tl = tallesDe(p), ult = p.v.length && p.v.every(v => v.u), enc = p.v.length && p.v.every(v => v.e);
+    return `<button class="p" data-p="${p.id}"><div class="img">${p.f.length ? `<img data-f="${esc(p.f[0])}" alt="${esc(p.n)}">` : '<div class="sin">Sin foto</div>'}${ult ? '<span class="tag">Últimas</span>' : enc ? '<span class="tag">Por encargo</span>' : ''}</div>
       <div class="tx"><b>${esc(p.n)}</b>${precioP(p) ? `<div class="pr">${precioP(p)}</div>` : ''}${tl.length ? `<div class="tl">Tamaños: ${tl.map(esc).join(' · ')}</div>` : ''}</div></button>`;
   }
   function pintar() {
@@ -211,7 +211,7 @@
       <div class="gal" id="gal">${p.f.length ? p.f.map(n => `<img data-g="${esc(n)}" alt="">`).join('') : '<div class="sin">Sin foto</div>'}</div>
       ${p.f.length > 1 ? `<div class="puntos">${p.f.map((_, i) => `<i class="${i ? '' : 'act'}"></i>`).join('')}</div>` : ''}
       <div class="cu"><h3>${esc(p.n)}</h3>${p.m ? `<div style="color:var(--gris2);font-size:13px">${esc(p.m)}</div>` : ''}
-        <div class="pr" id="dPr">${precioP(p)}</div>${p.d ? `<div class="ds">${esc(p.d)}</div>` : ''}
+        <div class="pr" id="dPr">${precioP(p) || (D.precios ? 'Precio a consultar' : '')}</div>${p.d ? `<div class="ds">${esc(p.d)}</div>` : ''}
         ${tl.length ? `<div class="et">Tamaño</div><div class="ops" id="oT">${tl.map(t => `<button class="op" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
         ${cl.length ? `<div class="et">Aroma</div><div class="ops" id="oC">${cl.map(c => `<button class="op" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
         ${nombres.length > 1 ? `<div class="et">Opción</div><div class="ops" id="oN">${nombres.map(n => `<button class="op" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
@@ -228,8 +228,8 @@
       f.querySelectorAll('[data-t]').forEach(b => { b.classList.toggle('act', b.dataset.t === selT); const hay = p.v.some(v => v.t === b.dataset.t && (!selC || v.c === selC)); b.style.opacity = hay ? 1 : .35; });
       f.querySelectorAll('[data-c]').forEach(b => { b.classList.toggle('act', b.dataset.c === selC); const hay = p.v.some(v => v.c === b.dataset.c && (!selT || v.t === selT)); b.style.opacity = hay ? 1 : .35; });
       f.querySelectorAll('[data-n]').forEach(b => b.classList.toggle('act', b.dataset.n === selN));
-      const v = variante(); $('#dAv', f).textContent = (selT || !tl.length) && (selC || !cl.length) && !v ? 'Esa combinación no está disponible ahora.' : (v && v.u ? '¡Queda la última!' : '');
-      if (v && v.p !== null && v.p !== undefined) $('#dPr', f).textContent = plata(v.p); else $('#dPr', f).textContent = precioP(p);
+      const v = variante(); $('#dAv', f).textContent = (selT || !tl.length) && (selC || !cl.length) && !v ? 'Esa combinación no está disponible ahora.' : (v && v.u ? '¡Queda la última!' : v && v.e ? 'Se hace por encargo' : '');
+      if (v && v.p !== null && v.p !== undefined) $('#dPr', f).textContent = plata(v.p); else $('#dPr', f).textContent = precioP(p) || (D.precios ? 'Precio a consultar' : '');
       $('#dWa', f).href = waLink([{ n: p.n, t: selT, c: selC || selN, p: v ? v.p : null, id: p.id }], true);
     };
     f.onclick = e => {

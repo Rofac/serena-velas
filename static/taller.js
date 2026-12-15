@@ -190,3 +190,71 @@ async function materialesPedido(pid) {
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Lista copiada: pegala en WhatsApp o en tus notas'), () => alert(t)); };
   } catch (e) { fallo(e); }
 }
+
+/* ---------------------------------------------------------------- IMPORTAR CATÁLOGO (archivo .json preparado por RoFac)
+   { rofac_catalogo: 1, categorias: [..], productos: [{ nombre, categoria, descripcion, precio, variantes: [{ talle, color, precio, stock }], fotos: [dataURL] }],
+     insumos: [{ nombre, tipo, unidad, cantidad, total, minimo }], recetas: [{ producto, talle, items: [{ insumo, cantidad }] }] }
+   Lo que ya existe con el mismo nombre se saltea: se puede importar dos veces sin duplicar. */
+function importarCatalogo() {
+  const m = modal('Importar catálogo', `<p style="line-height:1.55">Elegí el archivo del catálogo que te pasaron (termina en <b>.json</b>). Se cargan los productos con sus fotos, precios, tamaños y aromas.
+      Lo que ya tenés con el mismo nombre no se toca.</p>
+    <input type="file" id="icF" accept=".json,application/json"><div id="icR" style="margin-top:12px"></div>`,
+    `<button class="btn" data-cerrar>Cancelar</button><button class="btn pri" id="icOk" disabled>${ico('bajar')} Importar</button>`, '', 'bajar');
+  let datos = null, plan = null;
+  $('#icF', m).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      datos = JSON.parse(await f.text());
+      if (!datos || !datos.rofac_catalogo || !Array.isArray(datos.productos)) throw new Error('Ese archivo no es un catálogo de RoFac');
+      const [prods, cats, ins] = await Promise.all([api('/api/productos'), api('/api/categorias'), api('/api/insumos')]);
+      const ya = new Set(prods.map(p => p.nombre.trim().toLowerCase())), yaC = new Set(cats.map(c => c.nombre.trim().toLowerCase())), yaI = new Set(ins.map(i => i.nombre.trim().toLowerCase()));
+      const nuevos = datos.productos.filter(p => p.nombre && !ya.has(p.nombre.trim().toLowerCase()));
+      const catsN = [...new Set([...(datos.categorias || []), ...datos.productos.map(p => p.categoria).filter(Boolean)])].filter(c => !yaC.has(String(c).trim().toLowerCase()));
+      const insN = (datos.insumos || []).filter(i => i.nombre && !yaI.has(i.nombre.trim().toLowerCase()));
+      plan = { nuevos, catsN, insN };
+      $('#icR', m).innerHTML = `<div class="card" style="margin:0"><b>${nuevos.length}</b> producto${nuevos.length === 1 ? '' : 's'} nuevo${nuevos.length === 1 ? '' : 's'} con <b>${nuevos.reduce((a, p) => a + (p.fotos || []).length, 0)}</b> fotos
+        ${datos.productos.length - nuevos.length ? `<div class="muted">${datos.productos.length - nuevos.length} ya estaban (se saltean)</div>` : ''}
+        ${catsN.length ? `<div>Categorías nuevas: ${esc(catsN.join(', '))}</div>` : ''}${insN.length ? `<div>Insumos nuevos: ${insN.length}</div>` : ''}
+        ${(datos.recetas || []).length ? `<div>Recetas: ${datos.recetas.length}</div>` : ''}
+        <div class="muted chico" style="margin-top:6px">${esc(nuevos.slice(0, 12).map(p => p.nombre).join(' · '))}${nuevos.length > 12 ? '…' : ''}</div></div>`;
+      $('#icOk', m).disabled = !(nuevos.length || catsN.length || insN.length || (datos.recetas || []).length);
+    } catch (x) { datos = null; $('#icR', m).innerHTML = `<div style="color:var(--rojo)">${esc(x.message || 'No se pudo leer el archivo')}</div>`; $('#icOk', m).disabled = true; }
+  };
+  $('#icOk', m).onclick = async () => {
+    if (!datos || !plan) return;
+    const bot = $('#icOk', m); bot.disabled = true; $('[data-cerrar]', m).disabled = true;
+    const paso = t => { $('#icR', m).innerHTML = `<div class="card" style="margin:0"><b>${esc(t)}</b><div class="muted chico">No cierres esta ventana.</div></div>`; };
+    let hechos = 0, fallas = [];
+    try {
+      for (const c of plan.catsN) await api('/api/categorias', { nombre: c });
+      const catId = Object.fromEntries((await api('/api/categorias')).map(c => [c.nombre.trim().toLowerCase(), c.id]));
+      for (const i of plan.insN) { paso('Insumos: ' + i.nombre); await api('/api/insumos', { nombre: i.nombre, tipo: i.tipo, unidad: i.unidad, stock_inicial: i.cantidad || 0, total_inicial: i.total || 0, minimo: i.minimo || 0, costo: i.costo || 0 }); }
+      for (const p of plan.nuevos) {
+        hechos++; paso(`Producto ${hechos} de ${plan.nuevos.length}: ${p.nombre}`);
+        try {
+          const vs = (p.variantes && p.variantes.length ? p.variantes : [{}]).map(v => ({ talle: v.talle || '', color: v.color || '', stock_inicial: v.stock || 0, ...(v.precio ? { precio: v.precio } : {}) }));
+          const r = await api('/api/productos', { nombre: p.nombre, categoria_id: catId[String(p.categoria || '').trim().toLowerCase()] || null, descripcion: p.descripcion || '', precio: p.precio || 0, costo: 0, variantes: vs });
+          if ((p.fotos || []).length) {
+            const fd = new FormData();
+            for (const [k, u] of p.fotos.slice(0, 6).entries()) { const b = await (await fetch(u)).blob(); fd.append('fotos', new File([b], `foto${k + 1}.jpg`, { type: b.type || 'image/jpeg' })); }
+            const rr = await fetch(`/api/productos/${r.id}/fotos`, { method: 'POST', body: fd }); if (!rr.ok) throw new Error('no se pudieron subir las fotos');
+          }
+        } catch (x) { fallas.push(`${p.nombre}: ${x.message}`); }
+      }
+      if ((datos.recetas || []).length) {
+        paso('Recetas…');
+        const prods = await api('/api/productos'), ins = await api('/api/insumos');
+        const pId = Object.fromEntries(prods.map(p => [p.nombre.trim().toLowerCase(), p.id])), iId = Object.fromEntries(ins.map(i => [i.nombre.trim().toLowerCase(), i.id]));
+        for (const rc of datos.recetas) {
+          const pid = pId[String(rc.producto || '').trim().toLowerCase()]; if (!pid) continue;
+          try { await api(`/api/productos/${pid}/receta`, { talle: rc.talle || '', items: (rc.items || []).map(x => ({ insumo_id: iId[String(x.insumo || '').trim().toLowerCase()], cantidad: x.cantidad })).filter(x => x.insumo_id) }); }
+          catch (x) { fallas.push(`Receta ${rc.producto}: ${x.message}`); }
+        }
+      }
+      m.cerrar();
+      if (fallas.length) modal('Importación terminada con avisos', `<p>Se cargó todo menos esto:</p><ul>${fallas.map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, '<button class="btn pri" data-cerrar>Listo</button>');
+      else toast(`¡Listo! ${plan.nuevos.length} productos cargados con sus fotos`);
+      ir('productos');
+    } catch (x) { $('[data-cerrar]', m).disabled = false; fallo(x); $('#icR', m).innerHTML = `<div style="color:var(--rojo)">Se cortó: ${esc(x.message)}. Podés volver a importar: lo que ya se cargó se saltea.</div>`; bot.disabled = false; }
+  };
+}

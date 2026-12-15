@@ -1,7 +1,7 @@
 /* Guarda el programa en el equipo: abre rápido y, sin internet, se puede mirar lo último que bajó.
    Al actualizar el programa, cambiar VERSION (así todos los equipos toman los archivos nuevos). */
 const PREFIJO = 'velas-serena-';   /* distinto en cada app: en rofac.github.io conviven varias */
-const VERSION = PREFIJO + '1.0.0';
+const VERSION = PREFIJO + '1.0.1';
 const VIEJAS = [];   /* nombres de antes de usar PREFIJO */
 const ARCHIVOS = [
   'catalogo.html',

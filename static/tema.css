@@ -1,0 +1,18 @@
+/* Colores de Serena velas artesanales: terracota del logo, crema y marrón cálido. */
+:root {
+  --side1:#2e2420; --side2:#6b4637; --side-txt:#fbf4ee; --side-sub:#e6c3ae;
+  --top:#3a2d28; --top2:#a16751;
+  --bg:#fbf7f3; --borde:#eadcd1; --txt:#3a2d28; --txt2:#7d6a60;
+  --pri:#a16751; --pri2:#874f3b; --rosa:#c58a70;
+}
+#side { background:linear-gradient(170deg, var(--side1) 0%, #46342c 55%, var(--side2) 100%); }
+#side .logo { background:#fff; box-shadow:0 4px 14px rgba(0,0,0,.35); border-radius:50%; overflow:hidden; width:78px; height:78px; }
+#side .logo img { width:100%; height:100%; display:block; object-fit:cover; }
+body.mini #side .logo { width:46px; height:46px; border-radius:50%; }
+.mi.act { box-shadow:inset 3px 0 0 #e6c3ae; }
+#flyout { background:linear-gradient(170deg, #3a2d28, #6b4637); }
+#flyout .ft { color:#e6c3ae; }
+.cat-online { border-left:4px solid var(--pri); }
+.cat-online input { padding:9px 10px; border:1px solid var(--borde); border-radius:8px; background:var(--card2); color:var(--txt); }
+a.btn { text-decoration:none; }
+@media (max-width:900px) { .kpis { grid-template-columns:1fr 1fr; gap:10px; } .kpi b { font-size:19px; } }

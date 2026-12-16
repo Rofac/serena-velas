@@ -267,9 +267,10 @@ function pintarTotal() {
 function pintarCarrito() {
   const el = $('#cjItems'); if (!el) return;
   el.innerHTML = CJ.carrito.length ? CJ.carrito.map((x, i) => `<div class="pi ${x.dev ? 'dev' : ''}">${imgProd(x.foto, 'pi-img')}<div class="pi-n">${x.dev ? '<span class="pill rojo">TRAE</span> ' : ''}<b>${esc(x.nombre)}</b>
-      ${x.dev || x.libre ? `<small class="inl" style="gap:4px;flex-wrap:nowrap">${x.dev ? 'a' : 'precio'} ${campoMonto(`data-pr="${i}" style="width:96px;padding:3px 6px"`, x.precio || '')}</small>` : `<small>${money0(x.precio)} c/u</small>`}</div>
+      ${x.dev || x.libre ? '' : `<small>${money0(x.precio)} c/u</small>`}</div>
     <div class="pi-q"><button class="ab" data-q="-1" data-i="${i}">${ico('menos')}</button><b>${x.cant}</b><button class="ab" data-q="1" data-i="${i}">${ico('plus')}</button></div>
-    <div class="pi-t">${x.dev ? '-' : ''}${money0(x.cant * (aNum(x.precio) || 0))}</div></div>`).join('') : '<div class="muted" style="padding:20px;text-align:center">Tocá un producto o pasá el código de barras</div>';
+    <div class="pi-t">${x.dev ? '-' : ''}${money0(x.cant * (aNum(x.precio) || 0))}</div>
+    ${x.dev || x.libre ? `<div class="pi-pr"><span>${x.dev ? 'Precio al que lo devuelve' : 'Precio de cada una'}</span>${campoMonto(`data-pr="${i}"`, x.precio || '')}</div>` : ''}</div>`).join('') : '<div class="muted" style="padding:20px;text-align:center">Tocá un producto o pasá el código de barras</div>';
   el.onclick = ev => { const b = ev.target.closest('[data-q]'); if (!b) return; const x = CJ.carrito[+b.dataset.i], n = x.cant + +b.dataset.q;
     if (!x.dev && n > x.stock && CFG().stock_negativo !== '1' && +b.dataset.q > 0) return toast('No hay más stock', 'err');
     if (n <= 0) CJ.carrito.splice(+b.dataset.i, 1); else x.cant = n; pintarCarrito(); };

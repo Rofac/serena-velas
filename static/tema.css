@@ -16,3 +16,7 @@ body.mini #side .logo { width:46px; height:46px; border-radius:50%; }
 .cat-online input { padding:9px 10px; border:1px solid var(--borde); border-radius:8px; background:var(--card2); color:var(--txt); }
 a.btn { text-decoration:none; }
 @media (max-width:900px) { .kpis { grid-template-columns:1fr 1fr; gap:10px; } .kpi b { font-size:19px; } }
+/* botones − y + del carrito: bien visibles */
+.pi-q .ab { background:var(--pri); color:#fff; opacity:1; border:0; border-radius:50%; width:32px; height:32px; }
+.pi-q .ab:hover { background:var(--pri2); }
+.pi-q .ab svg { stroke:#fff; }

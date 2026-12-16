@@ -258,3 +258,75 @@ function importarCatalogo() {
     } catch (x) { $('[data-cerrar]', m).disabled = false; fallo(x); $('#icR', m).innerHTML = `<div style="color:var(--rojo)">Se cortó: ${esc(x.message)}. Podés volver a importar: lo que ya se cargó se saltea.</div>`; bot.disabled = false; }
   };
 }
+
+/* ---------------------------------------------------------------- AGENDA: calendario con entregas de pedidos y cosas para hacer */
+const TIPO_AG = { PERSONAL: ['Personal', '🗒️'], PEDIDO: ['Pedido', '📦'], COMPRA: ['Comprar', '🛒'], OTRO: ['Otro', '📌'] };
+const AG = { mes: hoy().slice(0, 7), dia: hoy() };
+P.agenda = async (main) => {
+  const [a, m] = AG.mes.split('-').map(Number);
+  const primero = `${AG.mes}-01`, ultimo = isoLocal(new Date(a, m, 0));
+  const r = await api(`/api/agenda?desde=${primero}&hasta=${ultimo}`);
+  const porDia = {};
+  for (const n of r.notas) (porDia[n.fecha] = porDia[n.fecha] || { n: [], e: [] }).n.push(n);
+  for (const e of r.entregas) (porDia[e.fecha] = porDia[e.fecha] || { n: [], e: [] }).e.push(e);
+  const offset = (new Date(a, m - 1, 1).getDay() + 6) % 7, dias = new Date(a, m, 0).getDate();
+  const celdas = [];
+  for (let k = 0; k < offset; k++) celdas.push('<div class="ag-c vacia"></div>');
+  for (let d = 1; d <= dias; d++) {
+    const f = `${AG.mes}-${String(d).padStart(2, '0')}`, x = porDia[f] || { n: [], e: [] };
+    const pend = x.n.filter(n => !n.hecho).length;
+    celdas.push(`<button class="ag-c ${f === hoy() ? 'hoy' : ''} ${f === AG.dia ? 'sel' : ''}" data-d="${f}"><span class="ag-n">${d}</span>
+      ${x.e.length ? `<span class="ag-p e">📦 ${x.e.length}</span>` : ''}${pend ? `<span class="ag-p">🗒️ ${pend}</span>` : ''}${!pend && x.n.length ? '<span class="ag-p ok">✓</span>' : ''}</button>`);
+  }
+  const sel = porDia[AG.dia] || { n: [], e: [] };
+  main.innerHTML = cabecera('cal', 'Agenda', 'Entregas de pedidos y cosas para hacer', `<button class="btn verde grande" id="agN">${ico('mas')} Anotar</button>`) + `
+    <style>.ag-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.ag-cal .ag-h{font-size:11px;font-weight:800;color:var(--txt2);text-align:center;padding:4px 0}
+      .ag-c{min-height:64px;border:1px solid var(--borde);border-radius:10px;background:var(--card,#fff);padding:4px;text-align:left;display:flex;flex-direction:column;gap:2px;cursor:pointer;font:inherit;color:inherit}
+      .ag-c.vacia{border:0;background:transparent;cursor:default}.ag-c.hoy{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}.ag-c.sel{background:var(--pri);color:#fff}
+      .ag-n{font-weight:800;font-size:13px}.ag-p{font-size:11px;border-radius:6px;padding:0 4px;background:rgba(0,0,0,.06);width:max-content}.ag-p.e{background:#fde9dc}.ag-c.sel .ag-p{background:rgba(255,255,255,.25)}
+      .ag-it{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--borde)}.ag-it:last-child{border:0}.ag-it.hecho .ag-t{text-decoration:line-through;opacity:.55}
+      .ag-it input[type=checkbox]{width:22px;height:22px;margin-top:2px;flex:none}.ag-t{flex:1;min-width:0}
+      @media (max-width:900px){.ag-c{min-height:52px;padding:3px}.ag-p{font-size:10px;padding:0 2px}}</style>
+    <div class="cols2"><div class="card"><div class="inl" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+        <button class="btn chico" id="agA">${ico('izq')}</button><b style="font-size:16px">${MESES[m - 1]} ${a}</b><button class="btn chico" id="agS">${ico('der')}</button></div>
+      <div class="ag-cal">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(x => `<div class="ag-h">${x}</div>`).join('')}${celdas.join('')}</div>
+      <div style="margin-top:8px;text-align:center"><button class="btn chico" id="agHoy">Hoy</button></div></div>
+    <div><div class="card"><h3>${ico('cal')} ${esc(fechaLarga(AG.dia))}</h3>
+      ${sel.e.map(e => `<div class="ag-it"><span style="font-size:20px">📦</span><div class="ag-t"><b>Entregar pedido #${e.id}${e.cliente ? ' · ' + esc(e.cliente) : ''}</b>
+        <div class="muted chico">${esc(e.detalle || '')}${e.notas ? ' · ' + esc(e.notas) : ''}</div></div><button class="btn chico" data-ped="${e.id}">Ver</button></div>`).join('')}
+      ${sel.n.map(n => `<div class="ag-it ${n.hecho ? 'hecho' : ''}"><input type="checkbox" data-h="${n.id}" ${n.hecho ? 'checked' : ''}><div class="ag-t">${TIPO_AG[n.tipo] ? TIPO_AG[n.tipo][1] : ''} ${n.hora ? `<b>${esc(n.hora)}</b> ` : ''}${esc(n.texto)}</div>
+        <button class="btn chico" data-ed="${n.id}" title="Editar">${ico('lapiz')}</button><button class="ab rosa" data-del="${n.id}" title="Borrar">${ico('trash')}</button></div>`).join('')}
+      ${!sel.e.length && !sel.n.length ? '<div class="muted" style="padding:8px 0">Nada anotado para este día.</div>' : ''}
+      <button class="btn chico" id="agNd" style="margin-top:8px">${ico('mas')} Anotar para este día</button></div>
+      ${r.atrasadas.length ? `<div class="card"><h3 style="color:var(--naranja)">${ico('alerta')} Quedaron pendientes</h3>
+        ${r.atrasadas.map(n => `<div class="ag-it"><input type="checkbox" data-h="${n.id}"><div class="ag-t">${esc(n.texto)}<div class="muted chico">${dmy(n.fecha)}</div></div>
+          <button class="ab rosa" data-del="${n.id}" title="Borrar">${ico('trash')}</button></div>`).join('')}</div>` : ''}
+    </div></div>`;
+  const todas = [...r.notas, ...r.atrasadas];
+  const mover = k => { const d = new Date(a, m - 1 + k, 1); AG.mes = isoLocal(d).slice(0, 7); AG.dia = AG.mes === hoy().slice(0, 7) ? hoy() : AG.mes + '-01'; ir('agenda'); };
+  $('#agA').onclick = () => mover(-1); $('#agS').onclick = () => mover(1);
+  $('#agHoy').onclick = () => { AG.mes = hoy().slice(0, 7); AG.dia = hoy(); ir('agenda'); };
+  $('#agN').onclick = () => notaAgenda({ fecha: AG.dia });
+  $('#agNd').onclick = () => notaAgenda({ fecha: AG.dia });
+  main.onclick = async e => {
+    const c = e.target.closest('[data-d]'); if (c) { AG.dia = c.dataset.d; return ir('agenda'); }
+    const p = e.target.closest('[data-ped]'); if (p) return ir('pedido', +p.dataset.ped);
+    const ed = e.target.closest('[data-ed]'); if (ed) return notaAgenda(todas.find(n => n.id === +ed.dataset.ed));
+    const del = e.target.closest('[data-del]');
+    if (del && await confirmar('¿Borrar esta anotación?', 'Borrar')) { try { await api('/api/agenda/' + del.dataset.del, undefined, 'DELETE'); ir('agenda'); } catch (x) { fallo(x); } }
+  };
+  main.onchange = async e => { const h = e.target.closest('[data-h]'); if (!h) return;
+    try { await api(`/api/agenda/${h.dataset.h}/hecho`, { hecho: h.checked }); ir('agenda'); } catch (x) { fallo(x); } };
+};
+function notaAgenda(n = {}) {
+  const m = modal(n.id ? 'Editar anotación' : 'Anotar en la agenda', `<div class="g2">
+      <div class="full"><label>¿Qué tenés que hacer?</label><input name="texto" value="${esc(n.texto || '')}" placeholder="Ej: comprar frascos, entregar velas a Caro, llamar al proveedor" autofocus></div>
+      <div><label>Día</label><input type="date" name="fecha" value="${esc(n.fecha || hoy())}"></div><div><label>Hora (opcional)</label><input type="time" name="hora" value="${esc(n.hora || '')}"></div>
+      <div class="full"><label>Tipo</label><div class="seg" id="agTi">${Object.entries(TIPO_AG).map(([k, [t, e]]) => `<button data-t="${k}" class="${(n.tipo || 'PERSONAL') === k ? 'act' : ''}">${e} ${t}</button>`).join('')}</div></div></div>`,
+    `<button class="btn" data-cerrar>Cancelar</button><button class="btn pri" id="agOk">${ico('check')} Guardar</button>`, '', 'cal');
+  let tipo = n.tipo || 'PERSONAL';
+  $('#agTi', m).onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tipo = b.dataset.t; $$('#agTi button', m).forEach(x => x.classList.toggle('act', x === b)); };
+  const ok = async () => { const d = leer($('.mb', m)); d.tipo = tipo; if (n.id) d.id = n.id;
+    try { await api('/api/agenda', d); m.cerrar(); toast('Anotado'); AG.dia = d.fecha; AG.mes = d.fecha.slice(0, 7); ir('agenda'); } catch (e) { fallo(e); } };
+  $('#agOk', m).onclick = ok; $('[name=texto]', m).onkeydown = e => { if (e.key === 'Enter') ok(); };
+}

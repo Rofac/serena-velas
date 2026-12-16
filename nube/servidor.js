@@ -68,7 +68,7 @@
     fiado_limite: '0', stock_negativo: '1',
     categorias_gasto: 'Insumos,Envíos,Publicidad,Packaging,Servicios,Alquiler,Impuestos,Otros',
     licencia: '', minutos_inactividad: '0',
-    catalogo_online: '1', catalogo_online_precios: '1', catalogo_sin_stock: '1', catalogo_online_texto: 'Escribinos por WhatsApp y te lo reservamos 🕯️',
+    catalogo_online: '1', catalogo_online_precios: '1', catalogo_sin_stock: '1', sin_caja: '1', catalogo_online_texto: 'Escribinos por WhatsApp y te lo reservamos 🕯️',
   };
   const PERMISOS = [
     ['caja', 'Ventas', 'Vender en el local y manejar su caja'], ['pedidos', 'Ventas', 'Pedidos de Instagram / WhatsApp y apartados'],
@@ -441,7 +441,7 @@
   R('POST', '/api/logout', 'logout', () => { N().hacer(() => registrarActividad(G.usuario, 'Salió del sistema')).catch(() => {}); return { ok: true }; }, { sinTx: true });
   const CFG_PUBLICA = ['nombre_consultorio', 'razon_social', 'cuit', 'domicilio', 'telefono', 'whatsapp', 'instagram', 'ticket_leyenda', 'catalogo_titulo',
     'catalogo_pie', 'sena_porcentaje', 'dias_apartado', 'stock_negativo', 'categorias_gasto', 'talles_letras', 'talles_numeros', 'talles_ninos', 'fiado_limite',
-    'catalogo_online', 'catalogo_online_precios', 'catalogo_online_texto', 'catalogo_sin_stock'];
+    'catalogo_online', 'catalogo_online_precios', 'catalogo_online_texto', 'catalogo_sin_stock', 'sin_caja'];
   R('GET', '/api/me', 'me', ({ cfg, lic }) => {
     const perm = G.rol === 'ADMIN' ? PERMISOS.map(p => p[0]) : [...G.permisos].sort();
     return { usuario: G.usuario, nombre: G.nombre, rol: G.rol, permisos: perm, minutos_inactividad: int(cfg.minutos_inactividad || 0),
@@ -754,7 +754,11 @@
 
   /* ---------------------------------------------------------------- ventas en el local (y cambios) */
   R('POST', '/api/ventas', 'venta_crear', ({ d }) => {
-    const caja = miCaja(); if (!caja) err('Primero abrí la caja (con el fondo de cambio)');
+    let caja = miCaja();
+    if (!caja && getConfig().sin_caja === '1') {   // sin manejo de caja: se abre sola, sin fondo, y queda siempre abierta
+      run('INSERT INTO cajas(apertura, usuario, nombre_usuario, fondo) VALUES (?,?,?,?)', [ahora(), G.usuario, operador(), 0]); caja = miCaja();
+    }
+    if (!caja) err('Primero abrí la caja (con el fondo de cambio)');
     const todos = d.items || [], lleva = todos.filter(it => !it.devuelve), devuelve = todos.filter(it => it.devuelve);
     if (devuelve.length && !puede('cambios')) err('No tenés permiso para hacer cambios o devoluciones');
     const items = armarItems(lleva);
@@ -1137,6 +1141,27 @@
     if (!lista.length) err('No hay productos para calcular');
     return materiales(lista);
   }, { perm: ['productos', 'pedidos'] });
+
+  /* ================================================================ AGENDA: cosas para hacer + entregas de pedidos */
+  const TIPOS_AG = ['PERSONAL', 'PEDIDO', 'COMPRA', 'OTRO'];
+  R('GET', '/api/agenda', 'agenda_ver', ({ args }) => {
+    const desde = fechaOk(args.desde || hoy().slice(0, 8) + '01'), hasta = fechaOk(args.hasta || hoy());
+    const notas = q('SELECT * FROM agenda WHERE fecha BETWEEN ? AND ? ORDER BY fecha, hecho, hora, id', [desde, hasta]);
+    const entregas = q("SELECT p.id, p.fecha_entrega AS fecha, p.estado, p.total, p.notas, c.nombre AS cliente, " +
+      "(SELECT GROUP_CONCAT(CAST(i.cantidad AS INTEGER) || ' ' || i.descripcion, ', ') FROM pedido_items i WHERE i.pedido_id = p.id) AS detalle " +
+      "FROM pedidos p LEFT JOIN clientes c ON c.id = p.cliente_id WHERE p.tipo = 'PEDIDO' AND p.estado IN ('NUEVO','PREPARANDO','LISTO','ENVIADO') AND p.fecha_entrega BETWEEN ? AND ? ORDER BY p.fecha_entrega, p.id", [desde, hasta]);
+    /* atrasado: lo que quedó sin hacer antes de hoy */
+    const atrasadas = q('SELECT * FROM agenda WHERE hecho = 0 AND fecha < ? ORDER BY fecha, id', [hoy()]);
+    return { desde, hasta, notas, entregas, atrasadas };
+  });
+  R('POST', '/api/agenda', 'agenda_guardar', ({ d }) => {
+    const texto = String(d.texto || '').trim().slice(0, 300); if (!texto) err('Escribí qué tenés que hacer');
+    const fecha = fechaOk(d.fecha || hoy()), hora = /^\d{2}:\d{2}$/.test(d.hora || '') ? d.hora : '', tipo = TIPOS_AG.includes(d.tipo) ? d.tipo : 'PERSONAL';
+    if (d.id) { run('UPDATE agenda SET fecha = ?, hora = ?, texto = ?, tipo = ? WHERE id = ?', [fecha, hora, texto, tipo, int(d.id)]); return { id: int(d.id) }; }
+    return { id: run('INSERT INTO agenda(fecha, hora, texto, tipo, hecho, creado) VALUES (?,?,?,?,0,?)', [fecha, hora, texto, tipo, ahora()]).lastrowid };
+  });
+  R('POST', '/api/agenda/<int:aid>/hecho', 'agenda_hecho', ({ params, d }) => { run('UPDATE agenda SET hecho = ? WHERE id = ?', [d.hecho ? 1 : 0, params.aid]); return { ok: true }; });
+  R('DELETE', '/api/agenda/<int:aid>', 'agenda_borrar', ({ params }) => { run('DELETE FROM agenda WHERE id = ?', [params.aid]); return { ok: true }; });
 
   /* ---------------------------------------------------------------- informes por día, semana, mes y año */
   R('GET', '/api/informe', 'informe', ({ args }) => {

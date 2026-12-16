@@ -85,6 +85,9 @@ CREATE TABLE IF NOT EXISTS insumo_mov (id INTEGER PRIMARY KEY AUTOINCREMENT, ins
 CREATE INDEX IF NOT EXISTS idx_imov ON insumo_mov(insumo_id, fecha);
 CREATE TABLE IF NOT EXISTS recetas (id INTEGER PRIMARY KEY AUTOINCREMENT, producto_id INTEGER NOT NULL, talle TEXT DEFAULT '', insumo_id INTEGER NOT NULL, cantidad REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_rec ON recetas(producto_id);
+CREATE TABLE IF NOT EXISTS agenda (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha TEXT NOT NULL, hora TEXT DEFAULT '', texto TEXT NOT NULL, tipo TEXT DEFAULT 'PERSONAL',
+  hecho INTEGER DEFAULT 0, creado TEXT);
+CREATE INDEX IF NOT EXISTS idx_agenda ON agenda(fecha);
 CREATE TABLE IF NOT EXISTS _local (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS _cambios (tabla TEXT, rid TEXT);
 CREATE TABLE IF NOT EXISTS _flags (k TEXT PRIMARY KEY, v INTEGER);
@@ -92,7 +95,7 @@ INSERT OR IGNORE INTO _flags(k, v) VALUES ('aplicando', 0);`;
 
   /* tablas que viajan a la nube, con su clave y cuántas filas van en cada documento */
   const TABLAS = ['config', 'usuarios', 'actividad', 'categorias', 'productos', 'variantes', 'fotos', 'stock_mov', 'clientes', 'compras', 'compra_items',
-    'cajas', 'caja_movimientos', 'ventas', 'venta_items', 'pedidos', 'pedido_items', 'pagos', 'cuenta_mov', 'gastos', 'insumos', 'insumo_mov', 'recetas'];
+    'cajas', 'caja_movimientos', 'ventas', 'venta_items', 'pedidos', 'pedido_items', 'pagos', 'cuenta_mov', 'gastos', 'insumos', 'insumo_mov', 'recetas', 'agenda'];
   /* tablas que, si cambian, cambian lo que se ve en el catálogo online */
   const TABLAS_CATALOGO = new Set(['config', 'categorias', 'productos', 'variantes', 'fotos']);
   const PK = t => t === 'config' ? 'clave' : 'id';

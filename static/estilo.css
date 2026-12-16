@@ -642,3 +642,13 @@ table.tc-sel tbody th { text-align:right; }
 .cuenta-res { display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:space-between; padding:12px 14px; border-radius:12px; background:var(--card2); margin-bottom:10px; }
 .cuenta-res b { font-size:22px; }
 @media (max-width:600px) { .tc-b { min-width:48px; padding:6px 3px; } table.tc-sel { border-spacing:4px; } .tcg td input { width:52px; } }
+
+/* Informes: filtros ordenados (ver por + fechas arriba, períodos rápidos abajo) */
+.inf-filtros .inf-rap { flex:1 1 100%; min-width:0; }
+.inf-filtros .inf-chips { display:flex; flex-wrap:wrap; gap:6px; }
+@media (max-width:900px) {
+  .inf-filtros > .inf-ver, .inf-filtros > .inf-rap { flex:1 1 100%; }
+  .inf-filtros > .inf-ver .seg { display:flex; } .inf-filtros > .inf-ver .seg button { flex:1; }
+  .inf-filtros > .inf-fe { flex:1 1 calc(50% - 6px); min-width:0; }
+  .inf-filtros > .inf-fe input { width:100%; min-width:0; }
+}

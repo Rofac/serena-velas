@@ -16,7 +16,7 @@ P.gastos = async (main) => {
   $('#gN').onclick = () => {
     const m = modal('Nuevo gasto', `<div class="g2"><div><label>Fecha</label><input type="date" name="fecha" value="${hoy()}"></div><div><label>Categoría</label><select name="categoria">${categoriasGasto().map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
       <div><label>Importe</label>${campoMonto('name="monto"')}</div><div><label>Medio</label><select name="medio">${opcMedios('EFECTIVO')}</select></div>
-      <div class="full"><label>Descripción</label><input name="descripcion"></div><div class="full"><label class="chk"><input type="checkbox" name="de_la_caja"> Lo saco del efectivo de la caja</label></div></div>`,
+      <div class="full"><label>Descripción</label><input name="descripcion"></div>${CFG().sin_caja === '1' ? '' : '<div class="full"><label class="chk"><input type="checkbox" name="de_la_caja"> Lo saco del efectivo de la caja</label></div>'}</div>`,
       `<button class="btn" data-cerrar>Cancelar</button><button class="btn pri" id="gOk">${ico('check')} Guardar</button>`, '', 'recibo');
     $('#gOk', m).onclick = async () => { try { await api('/api/gastos', leer($('.mb', m))); m.cerrar(); toast('Gasto guardado'); ir('gastos'); } catch (e) { fallo(e); } };
   };
@@ -32,9 +32,9 @@ P.informes = async (main) => {
   const max = Math.max(1, ...r.periodos.map(x => x.cobrado));
   const tit = { dia: 'Día', semana: 'Semana', mes: 'Mes', anio: 'Año' }[INF.agrupar];
   main.innerHTML = cabecera('chart', 'Informes', `${dmy(r.desde)} al ${dmy(r.hasta)}`, `<button class="btn" id="iCsv">${ico('bajar')} Excel</button><button class="btn" onclick="window.print()">${ico('print')} Imprimir</button>`) + `
-    <div class="barra-filtro"><div><label>Ver por</label><div class="seg" id="iAg">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']].map(([k, x]) => `<button data-v="${k}" class="${INF.agrupar === k ? 'act' : ''}">${x}</button>`).join('')}</div></div>
-      <div><label>Desde</label><input type="date" id="iD" value="${INF.desde}"></div><div><label>Hasta</label><input type="date" id="iH" value="${INF.hasta}"></div>
-      <div style="min-width:0"><button class="btn chico" data-r="hoy">Hoy</button> <button class="btn chico" data-r="sem">Esta semana</button> <button class="btn chico" data-r="mes">Este mes</button> <button class="btn chico" data-r="ant">Mes anterior</button> <button class="btn chico" data-r="anio">Este año</button> <button class="btn chico" data-r="todo">Todo</button></div></div>
+    <div class="barra-filtro inf-filtros"><div class="inf-ver"><label>Ver por</label><div class="seg" id="iAg">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']].map(([k, x]) => `<button data-v="${k}" class="${INF.agrupar === k ? 'act' : ''}">${x}</button>`).join('')}</div></div>
+      <div class="inf-fe"><label>Desde</label><input type="date" id="iD" value="${INF.desde}"></div><div class="inf-fe"><label>Hasta</label><input type="date" id="iH" value="${INF.hasta}"></div>
+      <div class="inf-rap"><label>Períodos rápidos</label><div class="inf-chips"><button class="btn chico" data-r="hoy">Hoy</button> <button class="btn chico" data-r="sem">Esta semana</button> <button class="btn chico" data-r="mes">Este mes</button> <button class="btn chico" data-r="ant">Mes anterior</button> <button class="btn chico" data-r="anio">Este año</button> <button class="btn chico" data-r="todo">Todo</button></div></div></div>
     <div class="kpis"><div class="kpi" style="--c:var(--verde)"><small>Cobrado (entró plata)</small><b>${money(t.cobrado)}</b><div class="det">incluye señas y pagos de cuentas${t.cobrado_cuentas ? ' (' + money0(t.cobrado_cuentas) + ')' : ''}</div></div>
       ${meds.map(k => `<div class="kpi" style="--c:var(--turquesa)"><small>${MEDIOS[k]}</small><b>${money(t.medios[k])}</b><div class="det">${t.cobrado ? Math.round(t.medios[k] / t.cobrado * 100) : 0}%</div></div>`).join('')}
       <div class="kpi" style="--c:var(--pri)"><small>Vendido</small><b>${money(t.vendido)}</b><div class="det">${t.ventas} en el local ${money0(t.ventas_total)} · ${t.pedidos} pedidos ${money0(t.pedidos_total)}</div></div>

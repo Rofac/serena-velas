@@ -104,7 +104,7 @@ P.producto = async (main, id) => {
     `<div class="cols2 prod-ed"><div>
       <div class="card"><h3>${ico('vela')} Datos</h3><div class="g" id="peF">
         <div class="full"><label>Nombre</label><input name="nombre" value="${esc(p.nombre)}" placeholder="Ej. Remera oversize de algodón"></div>
-        <div><label>Categoría</label><select name="categoria_id">${opciones(cats, p.categoria_id, 'Sin categoría')}</select></div>
+        <div><label>Categoría</label><select name="categoria_id">${opciones(cats, p.categoria_id, 'Sin categoría')}<option value="__nueva">➕ Nueva categoría…</option></select></div>
         <div><label>Marca (opcional)</label><input name="marca" value="${esc(p.marca || '')}" list="peMar"></div>
         <div><label>Precio de venta</label>${campoMonto('name="precio"', p.precio)}</div>
         ${verCosto ? `<div><label>Costo</label>${campoMonto('name="costo"', p.costo)}<div class="ayuda" id="peMg"></div></div>` : ''}
@@ -373,3 +373,19 @@ P.movimientos = async (main) => {
       <td>${esc(TIPO_MOV[x.tipo] || x.tipo)}${x.motivo ? `<div class="muted chico">${esc(x.motivo)}</div>` : ''}</td><td class="r ${x.cantidad < 0 ? 'neg' : 'pos'}"><b>${x.cantidad > 0 ? '+' : ''}${num(x.cantidad)}</b></td>
       <td class="ocultar-movil muted chico">${esc(x.usuario)}</td></tr>`).join('') || '<tr><td colspan="5" class="vacio">Sin movimientos</td></tr>'}</tbody></table></div></div>`;
 };
+
+/* en el formulario del producto: "➕ Nueva categoría…" la crea ahí mismo y la deja elegida */
+document.addEventListener('change', async e => {
+  const sel = e.target; if (!sel.matches || !sel.matches('select[name=categoria_id]') || sel.value !== '__nueva') return;
+  const antes = sel.dataset.antes || '';
+  const nombre = (prompt('Nombre de la nueva categoría (ej: Souvenirs de casamiento):') || '').trim();
+  if (!nombre) { sel.value = antes; return; }
+  try {
+    await api('/api/categorias', { nombre });
+    const c = (await api('/api/categorias')).filter(x => x.nombre.trim().toLowerCase() === nombre.toLowerCase()).pop();
+    const op = document.createElement('option'); op.value = c.id; op.textContent = c.nombre;
+    sel.insertBefore(op, sel.querySelector('option[value=__nueva]')); sel.value = c.id; sel.dataset.antes = c.id;
+    toast('Categoría creada: ' + c.nombre);
+  } catch (x) { sel.value = antes; fallo(x); }
+});
+document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('select[name=categoria_id]')) e.target.dataset.antes = e.target.value === '__nueva' ? '' : e.target.value; });

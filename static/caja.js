@@ -109,7 +109,9 @@ function elegirDevolucion(importe, opt = {}) {
 P.vender = async (main) => {
   const e = await api('/api/caja/estado');
   CJ.estado = e;
-  if (!e.caja) {
+  const sinCaja = CFG().sin_caja === '1';
+  if (!e.caja && sinCaja) e.resumen = { ventas: 0, total: 0 };
+  if (!e.caja && !sinCaja) {
     main.innerHTML = cabecera('caja3', 'Abrir la caja', 'Para vender en el local, primero abrí la caja con el cambio que tenés') + `<div class="card" style="max-width:460px">
       <label>Fondo inicial (cambio en efectivo)</label>${campoMonto('id="acF"', 0)}
       <button class="btn verde grande" id="acOk" style="margin-top:14px">${ico('entrar')} Abrir la caja</button></div>`;
@@ -119,11 +121,11 @@ P.vender = async (main) => {
   const [cats, prods] = await Promise.all([api('/api/categorias'), api('/api/productos')]);
   PRODS = prods;
   const r = e.resumen;
-  main.innerHTML = `<div class="pos-cab"><div><b>Caja de ${esc(e.caja.nombre_usuario)}</b> <span class="muted">· abierta ${dmyh(e.caja.apertura)}</span></div>
+  main.innerHTML = `<div class="pos-cab"><div>${sinCaja ? `<b>Vender</b> <span class="muted">· anotá lo que vendés y cómo te pagaron</span>` : `<b>Caja de ${esc(e.caja.nombre_usuario)}</b> <span class="muted">· abierta ${dmyh(e.caja.apertura)}</span>`}</div>
       <div class="pos-cab-r"><span id="cjRes">${r.ventas} ventas · ${money(r.total)}</span>
         ${puede('cambios') ? `<button class="btn chico rosa-b" id="cjCambio">${ico('cambio')} Cambio / devolución</button>` : ''}
-        <button class="btn chico" id="cjVentas">${ico('lista')} Ventas</button><button class="btn chico" id="cjRet">${ico('menos')} Retiro</button>
-        <button class="btn chico rojo" id="cjCerrar">${ico('lock')} Cerrar caja</button></div></div>
+        <button class="btn chico" id="cjVentas">${ico('lista')} Ventas</button>${sinCaja ? '' : `<button class="btn chico" id="cjRet">${ico('menos')} Retiro</button>
+        <button class="btn chico rojo" id="cjCerrar">${ico('lock')} Cerrar caja</button>`}</div></div>
     <div class="pos-lay">
       <div class="pos-prods"><div class="pos-bus"><span>${ico('lupa')}</span><input id="cjQ" placeholder="Buscar producto o pasar el código de barras" autocomplete="off"></div>
         <div class="pos-cats" id="cjCats"></div><div class="pos-grid" id="cjGrid"></div></div>
@@ -166,8 +168,9 @@ P.vender = async (main) => {
   $('#cjMovV').onclick = () => $('.pos-ticket').scrollIntoView({ behavior: 'smooth' });
   $('#cjVentas').onclick = misVentas;
   if ($('#cjCambio')) $('#cjCambio').onclick = cargarCambio;
-  $('#cjRet').onclick = () => movimientoCaja(null, () => ir('vender'));
-  $('#cjCerrar').onclick = () => cerrarCaja(e.caja, () => ir('vender'));
+  if ($('#cjRet')) $('#cjRet').onclick = () => movimientoCaja(null, () => ir('vender'));
+  if ($('#cjCerrar')) $('#cjCerrar').onclick = () => cerrarCaja(e.caja, () => ir('vender'));
+  if (sinCaja) api('/api/ventas').then(l => { const ok = l.filter(v => v.estado !== 'ANULADA'); $('#cjRes').textContent = `Hoy: ${ok.length} venta${ok.length === 1 ? '' : 's'} · ${money(ok.reduce((a, v) => a + v.total, 0))}`; }).catch(() => {});
 };
 
 /* elegir talle y color: cuadro colores x talles con el stock de cada uno. opt.dev = lo trae para cambiar (no importa el stock) */
@@ -332,7 +335,7 @@ function editarCliente(c, luego) {
 
 async function misVentas() {
   let l; try { l = await api('/api/ventas'); } catch (e) { return fallo(e); }
-  const m = modal('Ventas de esta caja', `<div class="tw" style="max-height:65vh;overflow:auto"><table class="t comp"><thead><tr><th>N°</th><th>Hora</th><th>Productos</th><th>Pago</th><th class="r">Total</th><th></th></tr></thead><tbody>
+  const m = modal(CFG().sin_caja === '1' ? 'Ventas de hoy' : 'Ventas de esta caja', `<div class="tw" style="max-height:65vh;overflow:auto"><table class="t comp"><thead><tr><th>N°</th><th>Hora</th><th>Productos</th><th>Pago</th><th class="r">Total</th><th></th></tr></thead><tbody>
     ${l.map(v => `<tr class="${v.estado === 'ANULADA' ? 'anulado' : ''}"><td>${v.id}</td><td>${v.fecha.slice(11, 16)}</td>
       <td>${v.tipo === 'CAMBIO' ? '<span class="pill rosa">Cambio</span> ' : ''}${esc(v.items.map(i => (i.cantidad < 0 ? 'trae ' + num(-i.cantidad) : num(i.cantidad)) + ' ' + i.descripcion).join(', '))}${v.cliente ? `<div class="muted chico">${esc(v.cliente)}</div>` : ''}${v.estado === 'ANULADA' ? `<div class="neg chico">ANULADA: ${esc(v.anulada_motivo)}</div>` : ''}</td>
       <td>${esc(v.pagos.map(x => MEDIOS_TXT[x.medio] + (v.pagos.length > 1 || x.monto < 0 ? ' ' + money0(x.monto) : '')).join(' + ') || '—')}</td><td class="r"><b>${money(v.total)}</b>${v.descuento ? `<div class="muted chico">desc. ${money0(v.descuento)}</div>` : ''}</td>

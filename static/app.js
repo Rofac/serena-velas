@@ -234,6 +234,7 @@ const CFG = () => ME.cfg;
 /* ================================================================ menú */
 const MENU = [
   { id: 'principal', t: 'Inicio', i: 'home' },
+  { id: 'agenda', t: 'Agenda', i: 'cal' },
   { id: 'vender', t: 'Vender', i: 'caja3', p: 'caja' },
   { id: 'pedidos', t: 'Pedidos y encargos', i: 'pedido', p: 'pedidos|informes' },
   { id: 'apartados', t: 'Apartados', i: 'percha', p: 'pedidos|informes' },
@@ -263,7 +264,8 @@ const puede = p => !p || (ME && (ME.rol === 'ADMIN' || (p !== 'ADMIN' && p.split
 let MENU_VIS = [];
 const esMovil = () => innerWidth <= 900;
 function pintarMenu() {
-  MENU_VIS = MENU.map(m => m.sub ? { ...m, sub: m.sub.filter(s => puede(s.p)) } : m).filter(m => m.sub ? m.sub.length : puede(m.p));
+  const sinCaja = CFG().sin_caja === '1', vis = s => puede(s.p) && !(sinCaja && s.id === 'cajas');
+  MENU_VIS = MENU.map(m => m.sub ? { ...m, sub: m.sub.filter(vis) } : m).filter(m => m.sub ? m.sub.length : vis(m));
   $('#menu').innerHTML = MENU_VIS.map((m, i) => `<div class="mi" data-m="${i}" title="${esc(m.t)}">${ico(m.i)}<span>${esc(m.t)}</span>
     ${m.sub ? ico('der', 'class="i flecha"') : ''}</div><div class="subm" data-sm="${i}" style="display:none"></div>`).join('');
   $$('#menu .mi').forEach(el => el.onclick = e => {
@@ -447,7 +449,7 @@ P.principal = async (main) => {
       <li><a data-ir="config">Configuración</a>: nombre del negocio, WhatsApp e Instagram (salen en el catálogo y en los comprobantes).</li>
       <li><a data-ir="producto" data-a="nuevo">Cargá tus productos</a> con fotos, precio, costo, tamaños, aromas y stock.</li>
       <li>Imprimí las <b>etiquetas con código de barras</b> desde cada producto (o al cargar una compra).</li>
-      <li><a data-ir="vender">Abrí la caja</a> y empezá a vender.</li></ol></div>` : '') +
+      <li>${CFG().sin_caja === '1' ? '<a data-ir="vender">Vender</a>: anotá cada venta y cómo te pagaron.' : '<a data-ir="vender">Abrí la caja</a> y empezá a vender.'}</li></ol></div>` : '') +
     (h ? `<div class="kpis"><div class="kpi" style="--c:var(--verde)"><small>Cobrado hoy</small><b>${money(h.cobrado)}</b><div class="det">${h.ventas[0]} ventas en el local</div></div>
       ${h.medios.map(x => `<div class="kpi" style="--c:var(--turquesa)"><small>${MEDIOS[x.medio] || x.medio}</small><b>${money(x.total)}</b></div>`).join('')}</div>` : '') +
     `<div class="cols2"><div>

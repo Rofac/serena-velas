@@ -92,6 +92,7 @@ P.config = async (main) => {
       ${inp('talles_numeros', 'Tamaños de souvenirs')}${inp('talles_ninos', 'Otros tamaños')}</div></div>
     <div class="card"><h3>${ico('percha')} Apartados, cuenta corriente y stock</h3><div class="g">${inp('sena_porcentaje', 'Seña sugerida para apartar (%)', 'number')}${inp('dias_apartado', 'Días que se guarda un producto apartado', 'number')}
       ${inp('fiado_limite', 'Límite de deuda por clienta en cuenta corriente ($)', 'text', '0 = sin límite')}
+      ${si('sin_caja', 'Vender sin abrir ni cerrar caja', 'Para cuando atiende una sola persona: las ventas se anotan igual, sin fondo ni arqueo.')}
       ${si('stock_negativo', 'Dejar vender aunque no haya stock', 'Si lo destildás, no deja vender ni cargar pedidos de lo que no hay.')}
       <div style="grid-column:1/-1"><label>Categorías de gastos (separadas por coma)</label><input name="categorias_gasto" value="${esc(c.categorias_gasto)}"></div></div></div>
     <div class="card"><h3>${ico('lock')} Seguridad</h3><div class="g">${inp('minutos_inactividad', 'Cerrar la sesión si nadie la usa (minutos)', 'number', '0 = nunca')}</div></div>

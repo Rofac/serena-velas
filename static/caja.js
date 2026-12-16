@@ -140,9 +140,10 @@ P.vender = async (main) => {
     const q = CJ.q.toLowerCase();
     const l = PRODS.filter(p => (!CJ.cat || String(p.categoria_id) === String(CJ.cat)) && (!q || (p.nombre + ' ' + p.marca + ' ' + p.variantes.map(v => v.nombre + ' ' + v.codigo).join(' ')).toLowerCase().includes(q)));
     $('#cjGrid').innerHTML = l.map(p => { const vs = p.variantes.filter(v => v.activo), tl = [...new Set(vs.filter(v => v.stock > 0).map(v => v.talle).filter(Boolean))];
-      return `<button class="pc ${p.stock <= 0 ? 'sin' : ''}" data-p="${p.id}">${imgProd(p.foto, 'pc-img')}
-      <span class="pc-n">${esc(p.nombre)}</span><span class="pc-pr">${money0(Math.min(...vs.map(v => v.precio_final)))}</span>
-      <span class="pc-st ${p.stock <= 0 ? 'cero' : p.bajo ? 'bajo' : ''}">${p.stock <= 0 ? 'Sin stock' : tl.length ? 'N° ' + tl.map(esc).join(' ') : num(p.stock) + ' en stock'}</span></button>`; }).join('')
+      const enc = p.stock <= 0 && CFG().stock_negativo === '1', pr = Math.min(...vs.map(v => v.precio_final));   // a pedido: no se ve apagado
+      return `<button class="pc ${p.stock <= 0 && !enc ? 'sin' : ''}" data-p="${p.id}">${imgProd(p.foto, 'pc-img')}
+      <span class="pc-n">${esc(p.nombre)}</span><span class="pc-pr">${pr > 0 ? money0(pr) : '<span class="muted" style="font-weight:600">Sin precio</span>'}</span>
+      <span class="pc-st ${p.stock <= 0 && !enc ? 'cero' : p.bajo ? 'bajo' : ''}">${p.stock <= 0 ? (enc ? 'Por encargo' : 'Sin stock') : tl.length ? tl.map(esc).join(' ') : num(p.stock) + ' en stock'}</span></button>`; }).join('')
       || `<div class="muted" style="padding:20px">${PRODS.length ? 'No hay productos con eso.' : 'Todavía no cargaste productos. Andá a <b>Productos</b>.'}</div>`;
   };
   pintarCats(); pintarGrid(); pintarCarrito();
@@ -205,7 +206,7 @@ function agregarVariante(v) {
   const x = CJ.carrito.find(i => i.id === v.id && !i.dev);
   const ya = x ? x.cant : 0;
   if (CFG().stock_negativo !== '1' && ya + 1 > v.stock) return toast(`No hay más stock de ${v.descripcion}`, 'err');
-  if (x) x.cant++; else CJ.carrito.push({ id: v.id, nombre: v.descripcion, precio: v.precio, cant: 1, stock: v.stock, foto: v.foto });
+  if (x) x.cant++; else CJ.carrito.push({ id: v.id, nombre: v.descripcion, precio: v.precio, cant: 1, stock: v.stock, foto: v.foto, libre: !(v.precio > 0) });   // sin precio: se escribe en el carrito
   pintarCarrito();
 }
 function agregarDevuelto(v, precio) {
@@ -266,14 +267,14 @@ function pintarTotal() {
 function pintarCarrito() {
   const el = $('#cjItems'); if (!el) return;
   el.innerHTML = CJ.carrito.length ? CJ.carrito.map((x, i) => `<div class="pi ${x.dev ? 'dev' : ''}">${imgProd(x.foto, 'pi-img')}<div class="pi-n">${x.dev ? '<span class="pill rojo">TRAE</span> ' : ''}<b>${esc(x.nombre)}</b>
-      ${x.dev ? `<small class="inl" style="gap:4px;flex-wrap:nowrap">a ${campoMonto(`data-pr="${i}" style="width:96px;padding:3px 6px"`, x.precio)}</small>` : `<small>${money0(x.precio)} c/u</small>`}</div>
+      ${x.dev || x.libre ? `<small class="inl" style="gap:4px;flex-wrap:nowrap">${x.dev ? 'a' : 'precio'} ${campoMonto(`data-pr="${i}" style="width:96px;padding:3px 6px"`, x.precio || '')}</small>` : `<small>${money0(x.precio)} c/u</small>`}</div>
     <div class="pi-q"><button class="ab" data-q="-1" data-i="${i}">${ico('menos')}</button><b>${x.cant}</b><button class="ab" data-q="1" data-i="${i}">${ico('plus')}</button></div>
     <div class="pi-t">${x.dev ? '-' : ''}${money0(x.cant * (aNum(x.precio) || 0))}</div></div>`).join('') : '<div class="muted" style="padding:20px;text-align:center">Tocá un producto o pasá el código de barras</div>';
   el.onclick = ev => { const b = ev.target.closest('[data-q]'); if (!b) return; const x = CJ.carrito[+b.dataset.i], n = x.cant + +b.dataset.q;
     if (!x.dev && n > x.stock && CFG().stock_negativo !== '1' && +b.dataset.q > 0) return toast('No hay más stock', 'err');
     if (n <= 0) CJ.carrito.splice(+b.dataset.i, 1); else x.cant = n; pintarCarrito(); };
   $$('[data-pr]', el).forEach(inp => inp.oninput = () => { CJ.carrito[+inp.dataset.pr].precio = aNum(inp.value) || 0; pintarTotal();
-    const t = inp.closest('.pi').querySelector('.pi-t'), x = CJ.carrito[+inp.dataset.pr]; t.textContent = '-' + money0(x.cant * x.precio); });
+    const t = inp.closest('.pi').querySelector('.pi-t'), x = CJ.carrito[+inp.dataset.pr]; t.textContent = (x.dev ? '-' : '') + money0(x.cant * x.precio); });
   const c = $('#cjCli');
   c.innerHTML = CJ.cliente ? `${ico('user')} <b>${esc(CJ.cliente.nombre)}</b>${CJ.cliente.saldo < -0.009 ? ` <span class="pill ATENDIDO">a favor ${money0(-CJ.cliente.saldo)}</span>` : CJ.cliente.saldo > 0.009 ? ` <span class="pill rojo">debe ${money0(CJ.cliente.saldo)}</span>` : ''}
       <button class="btn link chico" id="cjCliX">Quitar</button>`
@@ -284,6 +285,7 @@ function pintarCarrito() {
 }
 
 async function cobrarVenta() {
+  const sinPr = CJ.carrito.find(x => x.libre && !x.dev && !(x.precio > 0)); if (sinPr) return toast(`Poné el precio de ${sinPr.nombre} en el carrito`, 'err');
   if (!CJ.carrito.length) return;
   if (CJ.carrito.some(x => x.dev && !(aNum(x.precio) >= 0))) return toast('Revisá el precio de lo que trae', 'err');
   const total = totalCarrito(), cambio = hayCambio();
@@ -292,7 +294,7 @@ async function cobrarVenta() {
   const pagos = await elegirPago(total, { titulo: cambio ? (total > 0 ? 'Cobrar la diferencia' : 'Cambio') : 'Cobrar venta', cliente: CJ.cliente });
   if (!pagos) return;
   try {
-    const r = await api('/api/ventas', { items: CJ.carrito.map(x => ({ variante_id: x.id, cantidad: x.cant, devuelve: x.dev ? 1 : 0, precio: x.dev ? x.precio : undefined })), pagos,
+    const r = await api('/api/ventas', { items: CJ.carrito.map(x => ({ variante_id: x.id, cantidad: x.cant, devuelve: x.dev ? 1 : 0, precio: x.dev || x.libre ? x.precio : undefined })), pagos,
       cliente_id: CJ.cliente ? CJ.cliente.id : null, descuento: CJ.desc, descuento_tipo: CJ.descTipo });
     const cli = CJ.cliente;
     CJ.carrito = []; CJ.cliente = null; CJ.desc = '';

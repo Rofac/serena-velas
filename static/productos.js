@@ -204,7 +204,8 @@ P.producto = async (main, id) => {
       ${cl.length > 1 ? `<select data-fv="${f.id}" title="¿De qué aroma es?"><option value="">Todos los aromas</option>${cl.map(c => { const v = vars.find(x => x.id && x.color === c);
         return `<option value="${v.id}" ${vf && vf.color === c ? 'selected' : ''}>${esc(c)}</option>`; }).join('')}</select>` : ''}
       <button class="ab" data-bf="${f.id}" style="color:var(--rojo)">${ico('trash')}</button></div>` : ''}</div>`; }).join('') +
-      pendientes.map(f => `<div class="foto pend"><img src="${URL.createObjectURL(f)}"><span class="pill naranja">Se sube al guardar</span></div>`).join('') ||
+      pendientes.map((f, k) => `<div class="foto pend"><img src="${URL.createObjectURL(f)}"><div class="foto-b"><span class="pill naranja">Se sube al guardar</span>
+        <button class="ab" data-bp="${k}" style="color:var(--rojo)" title="Sacar esta foto">${ico('trash')}</button></div></div>`).join('') ||
       `<div class="muted" style="padding:20px;text-align:center">${ico('camara')}<br>Sin fotos</div>`;
   };
   const margen = () => { const pr = aNum($('[name=precio]').value), co = $('[name=costo]') ? aNum($('[name=costo]').value) : NaN;
@@ -236,7 +237,9 @@ P.producto = async (main, id) => {
   $('#peFL').onclick = async e => {
     const big = e.target.closest('[data-big]'); if (big && !e.target.closest('.foto-b')) return window.open(fotoUrl(big.dataset.big, false), '_blank');
     const pp = e.target.closest('[data-ppal]'); if (pp) { await api('/api/fotos/' + pp.dataset.ppal, { principal: 1 }); return recargarSinPerder(); }
-    const bf = e.target.closest('[data-bf]'); if (bf && await confirmar('¿Borrar esta foto?', 'Borrar')) { await api('/api/fotos/' + bf.dataset.bf, undefined, 'DELETE'); recargarSinPerder(); }
+    const bp = e.target.closest('[data-bp]'); if (bp) { pendientes.splice(+bp.dataset.bp, 1); return pintarFotos(); }   // foto elegida que todavía no se subió
+    const bf = e.target.closest('[data-bf]'); if (bf && await confirmar('¿Borrar esta foto?', 'Borrar')) {
+      try { await api('/api/fotos/' + bf.dataset.bf, undefined, 'DELETE'); toast('Foto borrada'); } catch (x) { fallo(x); } recargarSinPerder(); }
   };
   $('#peFL').onchange = async e => { const s = e.target.closest('[data-fv]'); if (s) { await api('/api/fotos/' + s.dataset.fv, { variante_id: s.value }); toast('Listo'); } };
   $('#peOk').onclick = async () => {

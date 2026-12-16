@@ -289,6 +289,7 @@
       const c = cant(it.cantidad || 1);
       let precio = v.precio_final;
       if (precioLibre && lleno(it.precio)) precio = importe(it.precio, 'precio');
+      else if (!(precio > 0) && lleno(it.precio)) precio = importe(it.precio, 'precio');   // sin precio cargado: se pone al vender
       out.push([v, c, precio]);
       pedidos.set(v.id, (pedidos.get(v.id) || 0) + c);
     }
